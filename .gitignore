@@ -1,0 +1,6 @@
+# Dados reais da empresa - nunca enviar
+dados/
+dados-iniciais.js
+*.backup.html
+*.zip
+__pycache__/

@@ -1,0 +1,434 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gestão de Itens PPAP / APQP</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,Segoe UI,Arial,sans-serif;background:#f1f4f8;color:#1d2733;font-size:15px}
+header{background:#14365d;color:#fff;padding:16px 20px}
+header h1{margin:0;font-size:20px}
+header p{margin:4px 0 0;opacity:.85;font-size:13px}
+main{padding:16px;max-width:1200px;margin:auto}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px;margin-bottom:14px}
+.kpi{background:#fff;border-radius:10px;padding:12px;box-shadow:0 1px 3px #0001}
+.kpi b{display:block;font-size:20px;color:#14365d}
+.kpi span{font-size:12px;color:#5b6876}
+.bar{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.bar input{flex:1 1 220px}
+input,select,button{font:inherit;padding:8px 10px;border:1px solid #c5ceda;border-radius:8px;background:#fff;max-width:100%}
+button{cursor:pointer;background:#14365d;color:#fff;border-color:#14365d}
+button.sec{background:#fff;color:#14365d}
+button.perigo{background:#b42318;border-color:#b42318}
+button:disabled{opacity:.5}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:12px}
+.card{background:#fff;border-radius:12px;padding:14px;box-shadow:0 1px 3px #0001;cursor:pointer;border-left:5px solid #14365d}
+.card h3{margin:0 0 4px;font-size:15px}
+.meta{font-size:12px;color:#5b6876;margin-top:2px}
+.prog{height:8px;background:#e3e8ef;border-radius:6px;overflow:hidden;margin:10px 0 6px}
+.prog i{display:block;height:100%;background:#2e7d32}
+.tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:10px;background:#e3e8ef;margin:2px 4px 2px 0}
+.tag.r{background:#fde7e7;color:#b42318}
+.tag.y{background:#fff4d6;color:#8a5a00}
+.panel{background:#fff;border-radius:12px;padding:16px;box-shadow:0 1px 3px #0001;margin-top:14px}
+.fase{margin:16px 0 6px;font-weight:700;color:#14365d;font-size:13px;text-transform:uppercase;letter-spacing:.3px}
+.mil{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:center;padding:10px;border:1px solid #e3e8ef;border-radius:10px;margin-bottom:8px}
+.nome{font-weight:600;font-size:14px}
+.ctrl{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.ctrl label{display:flex;align-items:center;gap:6px;font-size:13px;flex-direction:row}
+.st{font-size:12px;padding:3px 9px;border-radius:10px;white-space:nowrap}
+.ok{background:#e3f4e6;color:#1e6b2d}
+.pend{background:#fff4d6;color:#8a5a00}
+.aguard{background:#e6eefc;color:#14407a}
+.vazio{background:#eef0f3;color:#5b6876}
+.aviso{font-size:12px;color:#b42318;margin-top:4px}
+.acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.hide{display:none!important}
+.thumb{width:100%;height:120px;object-fit:contain;background:#f4f7fb;border-radius:8px;margin-bottom:8px}
+.thumbg{max-height:160px;max-width:100%;border-radius:8px;border:1px solid #e3e8ef}
+.form{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.form label{font-size:12px;color:#5b6876;display:flex;flex-direction:column;gap:3px}
+.form input{width:100%}
+.check{width:20px;height:20px}
+.tblw{overflow-x:auto;margin-top:10px}
+table{border-collapse:collapse;width:100%;font-size:13px;min-width:560px}
+th,td{padding:7px 8px;border-bottom:1px solid #e3e8ef;text-align:left;white-space:nowrap}
+th{background:#f4f7fb;color:#14365d}
+@media(max-width:480px){
+ main{padding:10px}
+ header h1{font-size:17px}
+ .mil{grid-template-columns:1fr}
+ .panel{padding:12px}
+}
+</style>
+</head>
+<body>
+<header>
+ <h1>Gestão de Itens PPAP / APQP</h1>
+ <p>A data realizada só conta como concluída depois do check de validação.</p>
+</header>
+<main>
+ <div class="cards" id="kpis"></div>
+ <div class="bar">
+  <input id="busca" placeholder="Buscar cliente, código, part number…" oninput="render()">
+  <select id="fCliente" onchange="render()"><option value="">Todos os clientes</option></select>
+  <select id="fLider" onchange="render()"><option value="">Todos os líderes</option></select>
+  <select id="fProjeto" onchange="render()"><option value="">Todos os projetos</option></select>
+  <select id="fSit" onchange="render()">
+   <option value="">Qualquer situação</option>
+   <option value="pend">Com check pendente</option>
+   <option value="futuro">Com data futura</option>
+   <option value="fim">Concluídos</option>
+  </select>
+  <button onclick="novo()">+ Novo item</button>
+  <button class="sec" onclick="exportar()" disabled>Exportar CSV</button>
+<button class="sec" onclick="document.getElementById('arq').click()">Anexar planilha</button>
+<input type="file" id="arq" accept=".xlsx,.xls,.csv" class="hide" onchange="importar(event)">
+  <button class="sec" onclick="restaurar()" disabled>Restaurar planilha</button>
+  <button class="perigo" onclick="limparBanco()">Limpar banco</button>
+ </div>
+ <div id="lista" class="grid"></div>
+<div id="ppap" class="panel"></div>
+ <div id="detalhe" class="panel hide"></div>
+</main>
+<script src="dados-iniciais.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const FASES=[
+ ["Análise dos dados de entrada",[0,1,2,3]],
+ ["Fase 1 – Planejamento",[4,5]],
+ ["Fase 2 – Desenvolvimento",[6]],
+ ["Fase 3 – Validação e PPAP",[7,8,9,10,11]],
+ ["Fase 4 – Produção e transferência",[12]]
+];
+const MARCOS=["Tec Review","Nomeação comercial","Kickoff comercial / técnico","SOP previsto","Check list inicial de desenvolvimento","Check list fase 1","Check list fechamento fase 2","Check list fechamento fase 3","Previsão de submissão PPAP","Submissão PPAP","Previsão de aprovação PPAP","Aprovação PPAP","Check list fechamento fase 4 (90 DP)"];
+
+const SEED=window.SEED_DATA||[];
+
+function pd(s){
+ if(!s||s==='N/A')return '';
+ const p=s.split('/');
+ const y=p[2].length===2?'20'+p[2]:p[2];
+ return y+'-'+p[1].padStart(2,'0')+'-'+p[0].padStart(2,'0');
+}
+function fromSeed(r){
+ return {cliente:r[0],cod:r[1],pn:r[2],desc:r[3],lider:r[4],
+id:uid(),m:r[5].map(parseM)};
+}
+function parseM(s){
+ let v=null;
+ if(s.endsWith('+')){v=true;s=s.slice(0,-1)}
+ else if(s.endsWith('-')){v=false;s=s.slice(0,-1)}
+ return {d:pd(s.trim()),v};
+}
+function uid(){return Math.random().toString(36).slice(2,9)+Date.now().toString(36)}
+const KEY='ppap_gestao_v1';
+const COM_CHECK=[0,1,2,3,4,5,6,7,12];
+const LABEL={ok:'Concluído',aguard:'Aguardando check',nok:'Check NOK',semdata:'Check sem data',vazio:'Pendente'};
+const HOJE=(()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')})();
+let P=[],sel=null;
+function st(p,i){
+ const m=p.m[i];
+ if(!COM_CHECK.includes(i)) return m.d?'ok':'vazio';
+ if(m.v===false) return 'nok';
+ if(m.v===true) return m.d?'ok':'semdata';
+ return m.d?'aguard':'vazio';
+}
+function info(p){
+ const sts=p.m.map((_,i)=>st(p,i));
+ let fase='Concluído';
+ for(const [n,ix] of FASES){ if(ix.some(i=>sts[i]!=='ok')){fase=n;break} }
+ return {
+  sts,fase,
+  done:sts.filter(s=>s==='ok').length,
+  nok:sts.filter(s=>s==='nok').length,
+  aguard:sts.filter(s=>s==='aguard').length,
+  fut:p.m.filter(m=>m.d>HOJE).length
+ };
+}
+function fixD(d){
+ const x=/^(\d{4})-(\d{2})-(\d{2})$/.exec(d||'');
+ if(!x) return d||'';
+ let mo=+x[2], dia=+x[3];
+ if(mo>12&&dia<=12){[mo,dia]=[dia,mo]}
+ return x[1]+'-'+String(mo).padStart(2,'0')+'-'+String(dia).padStart(2,'0');
+}
+function fixP(p){p.m.forEach(m=>{m.d=fixD(m.d)});return p}
+function load(){
+ try{const s=localStorage.getItem(KEY); if(s) return JSON.parse(s).map(fixP)}catch(e){}
+ return SEED.map(fromSeed);
+}
+function save(){
+ try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}
+ fetch('/api/dados',{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(P)})
+  .then(r=>{if(!r.ok) throw 0})
+  .catch(()=>alert('Não foi possível salvar no servidor. Verifique a conexão com a rede e tente de novo.'));
+}
+function carregarServidor(){
+ fetch('/api/dados',{cache:'no-store'}).then(r=>r.ok?r.json():null).then(d=>{
+  if(Array.isArray(d)){P=d.map(fixP);fillSel();render();if(sel)draw()}
+ }).catch(()=>{});
+}
+function injectStyles(){
+ const s=document.createElement('style');
+ s.textContent='.nok{background:#fde7e7;color:#b42318}.semdata{background:#f0e6ff;color:#5b21b6}.fut{font-size:12px;color:#b42318;margin-top:4px}';
+ document.head.appendChild(s);
+}
+function fillSel(){
+ const cl=[...new Set(P.map(p=>p.cliente))].sort();
+ const ld=[...new Set(P.map(p=>p.lider))].sort();
+ const fc=$('fCliente'), fl=$('fLider');
+ const vc=fc.value, vl=fl.value;
+ fc.innerHTML='<option value="">Todos os clientes</option>'+cl.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+ fl.innerHTML='<option value="">Todos os líderes</option>'+ld.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join('');
+ fc.value=vc; fl.value=vl;
+ const fp=$('fProjeto'), vp=fp.value;
+ const pj=[...new Set(P.map(p=>p.projeto).filter(Boolean))].sort();
+ fp.innerHTML='<option value="">Todos os PROJETOS</option>'+pj.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');
+ fp.value=vp;
+}
+function render(){
+ const q=$('busca').value.trim().toLowerCase(), fc=$('fCliente').value, fl=$('fLider').value, fs=$('fSit').value, fpj=$('fProjeto').value;
+ const rows=P.map(p=>({p,f:info(p)}));
+ const lista=rows.filter(({p,f})=>{
+  if(q && !(p.cliente+' '+p.cod+' '+p.pn+' '+p.desc+' '+p.lider).toLowerCase().includes(q)) return false;
+  if(fpj && p.projeto!==fpj) return false;
+  if(fc && p.cliente!==fc) return false;
+  if(fl && p.lider!==fl) return false;
+  if(fs==='pend' && !(f.nok||f.aguard)) return false;
+  if(fs==='futuro' && !f.fut) return false;
+  if(fs==='fim' && f.done<13) return false;
+  return true;
+ });
+ const tot=P.length*13;
+ const done=rows.reduce((a,r)=>a+r.f.done,0);
+ const nok=rows.reduce((a,r)=>a+r.f.nok,0);
+ const ag=rows.reduce((a,r)=>a+r.f.aguard,0);
+ const ap=P.filter(p=>p.m[11]&&p.m[11].d).length;
+ $('kpis').innerHTML=[['Itens',P.length],['Marcos concluídos',done+'/'+tot],['Check NOK',nok],['Aguardando check',ag],['PPAP aprovado',ap]]
+  .map(([a,b])=>`<div class="kpi"><b>${b}</b><span>${a}</span></div>`).join('');
+ $('lista').innerHTML=lista.length?lista.map(({p,f})=>`<div class="card" style="border-left-color:${f.nok?'#b42318':f.done===13?'#2e7d32':'#14365d'}" onclick="abrir('${p.id}')">
+  ${p.img?`<img class="thumb" src="${esc(p.img)}" alt="">`:''}<h3>${esc(p.cliente)} · ${esc(p.pn)}</h3>
+  <div class="meta">${esc(p.desc)}</div>
+  <div class="meta">Líder: ${esc(p.lider)} · Cód.: ${esc(p.cod)}${p.projeto?` · Projeto: ${esc(p.projeto)}`:''}</div>
+  <div class="prog"><i style="width:${Math.round(f.done/13*100)}%"></i></div>
+  <div class="meta">${f.done}/13 marcos · Fase atual: <b>${esc(f.fase)}</b></div>
+  <div style="margin-top:6px">${f.nok?`<span class="tag r">${f.nok} check NOK</span>`:''}${f.aguard?`<span class="tag y">${f.aguard} aguardando check</span>`:''}${f.fut?`<span class="tag y">${f.fut} data futura</span>`:''}</div>
+ </div>`).join(''):'<div class="panel">Nenhum item encontrado.</div>';
+ indPPAP();
+if(sel) draw();
+}
+function abrir(id){
+ sel=id; draw();
+ $('detalhe').classList.remove('hide');
+ $('detalhe').scrollIntoView({behavior:'smooth',block:'start'});
+}
+function draw(){
+ const pi=P.findIndex(p=>p.id===sel);
+ if(pi<0){fecharDet();return}
+ const p=P[pi], f=info(p);
+ let h=`<div class="ctrl" style="justify-content:space-between">
+  <div><h2 style="margin:0;font-size:18px">${esc(p.cliente)} · ${esc(p.pn)}</h2>
+  <div class="meta">${esc(p.cod)} · ${esc(p.desc)} · Líder: ${esc(p.lider)}</div></div>
+  <div class="acoes" style="margin:0"><button class="sec" onclick="fecharDet()">Fechar</button><button class="perigo" onclick="excluir()">Excluir</button></div>
+ </div>
+ <div class="meta" style="margin-top:8px">Fase atual: <b>${esc(f.fase)}</b> · ${f.done}/13 marcos concluídos</div>
+ <div class="ctrl" style="margin-top:10px">${p.img?`<img class="thumbg" src="${esc(p.img)}" alt="">`:'<span class="meta">Sem imagem da peça.</span>'}<input type="file" accept="image/*" onchange="imgArq(event,${pi})"></div>`;
+ FASES.forEach(([nome,ix])=>{
+  h+=`<div class="fase">${nome}</div>`;
+  ix.forEach(i=>{
+   const m=p.m[i], s=f.sts[i], c=COM_CHECK.includes(i);
+   h+=`<div class="mil"><div>
+    <div class="nome">${esc(MARCOS[i])}</div>
+    <div style="margin-top:6px" class="ctrl">
+     <label>Data realizada <input type="date" value="${m.d}" onchange="upd(${pi},${i},'d',this.value)"></label>
+     ${c?`<label>Check de validação <select onchange="upd(${pi},${i},'v',this.value)">
+      <option value="" ${m.v==null?'selected':''}>Pendente</option>
+      <option value="ok" ${m.v===true?'selected':''}>OK</option>
+      <option value="nok" ${m.v===false?'selected':''}>NOK</option></select></label>`:'<span class="meta">Sem check (data direta)</span>'}
+    </div>
+    ${m.d&&m.d>HOJE?'<div class="fut">Data futura</div>':''}
+   </div>
+   <span class="st ${s}">${LABEL[s]}</span></div>`;
+  });
+ });
+ $('detalhe').innerHTML=h;
+}
+function upd(pi,i,campo,val){
+ const m=P[pi].m[i];
+ if(campo==='d'){
+  m.d=val;
+  if(!val && m.v===true) m.v=null;
+ } else {
+  const v=val==='ok'?true:val==='nok'?false:null;
+  if(v===true && !m.d){
+   alert('Informe a data realizada antes de confirmar o check como OK.');
+   draw(); return;
+  }
+  m.v=v;
+ }
+ save(); render();
+}
+function fecharDet(){
+ sel=null;
+ $('detalhe').classList.add('hide');
+ $('detalhe').innerHTML='';
+}
+function excluir(){
+ if(!confirm('Excluir este item?')) return;
+ P=P.filter(p=>p.id!==sel);
+ fecharDet(); save(); fillSel(); render();
+}
+function novo(){
+ const c=prompt('Cliente:'); if(!c) return;
+ const cod=prompt('Código interno:')||'-';
+ const pn=prompt('Part number:')||'-';
+ const desc=prompt('Descrição do item:')||'-';
+ const lider=prompt('Líder do item:')||'-';
+ P.unshift({id:uid(),cliente:c,cod,pn,desc,lider,m:Array.from({length:13},()=>({d:'',v:null}))});
+ save(); fillSel(); render(); abrir(P[0].id);
+}
+function limparBanco(){
+ if(!confirm('Apagar todos os projetos salvos? Esta ação não pode ser desfeita. Depois você pode anexar a nova planilha.')) return;
+ P=[];
+ fecharDet(); save(); fillSel(); render();
+}
+function restaurar(){
+ if(!confirm('Restaurar os 18 projetos da planilha? As alterações feitas aqui serão perdidas.')) return;
+ P=SEED.map(fromSeed);
+ fecharDet(); save(); fillSel(); render();
+}
+function indPPAP(){
+ const M={};
+ P.forEach(p=>{
+  const pr=p.m[8].d, re=p.m[9].d;
+  if(!pr) return;
+  const k=pr.slice(0,7);
+  M[k]=M[k]||{p:0,s:0,np:0,at:0,pv:0};
+  const x=M[k]; x.p++;
+  if(re){ x.s++; if(re<=pr) x.np++; else x.at++; }
+  else if(pr<HOJE) x.pv++;
+ });
+ const ks=Object.keys(M).sort();
+ const linhas=ks.map(k=>{
+  const x=M[k], pct=x.p?Math.round(x.np/x.p*100):0;
+  return `<tr><td>${k.split('-').reverse().join('/')}</td><td>${x.p}</td><td>${x.s}</td><td>${x.np}</td><td>${x.at}</td><td>${x.pv}</td><td style="min-width:120px"><div class="prog"><i style="width:${pct}%;background:${pct>=80?'#2e7d32':'#b42318'}"></i></div><b style="color:${pct>=80?'#2e7d32':'#b42318'}">${pct}%</b></td></tr>`;
+ }).join('');
+ $('ppap').innerHTML=`<div class="fase" style="margin-top:0">Indicador: previsão × submissão PPAP por mês</div>
+ <div class="meta">Agrupado pelo mês da previsão de submissão. No prazo = submetido até a data prevista; Atrasada = submetido depois da previsão; Vencida = previsão já passou sem submissão. O % conta só as submetidas no prazo: atrasadas e vencidas valem 0.</div>
+ <div class="tblw"><table><thead><tr><th>Mês previsto</th><th>Previstas</th><th>Submetidas</th><th>No prazo</th><th>Atrasadas</th><th>Vencidas</th><th>% no prazo</th></tr></thead><tbody>${linhas||'<tr><td colspan="7">Sem previsões cadastradas.</td></tr>'}</tbody></table></div>`;
+}
+const nrm=s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/\s+/g,' ').trim().toUpperCase();
+const IMP=['TEC REVIEW','NOMEACAO','KICKOFF','SOP PREVISTO','CHECK LIST INICIAL','CHECK LIST FASE 1','CHECK LIST FECHAMENTO DE FASE 2','CHECK LIST FECHAMENTO DE FASE 3','PREVISAO DE SUBMISSAO','SUBMISSAO PPAP','PREVISAO DE APROVACAO','APROVACAO PPAP','CHECK LIST FECHAMENTO DE FASE 4'];
+function dataImp(v){
+ if(v===''||v==null) return '';
+ if(typeof v==='number') return new Date(Math.round((v-25569)*864e5)).toISOString().slice(0,10);
+ const m=String(v).trim().match(/^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{2,4})$/);
+ if(!m) return '';
+ const y=m[3].length===2?'20'+m[3]:m[3];
+ return y+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0');
+}
+function csvRows(t){
+ t=t.replace(/^\uFEFF/,'');
+ const pr=t.split('\n')[0];
+ const sep=(pr.match(/;/g)||[]).length>(pr.match(/,/g)||[]).length?';':',';
+ const out=[];let row=[],c='',q=false;
+ for(let i=0;i<t.length;i++){
+  const ch=t[i];
+  if(q){ if(ch==='"'){ if(t[i+1]==='"'){c+='"';i++} else q=false } else c+=ch }
+  else if(ch==='"') q=true;
+  else if(ch===sep){row.push(c);c=''}
+  else if(ch==='\n'){row.push(c);out.push(row);row=[];c=''}
+  else if(ch!=='\r') c+=ch;
+ }
+ if(c||row.length){row.push(c);out.push(row)}
+ return out;
+}
+function carregarXLSX(){
+ if(window.XLSX) return Promise.resolve();
+ return new Promise((ok,er)=>{const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js';s.onload=ok;s.onerror=er;document.head.appendChild(s)});
+}
+async function importar(ev){
+ const f=ev.target.files[0]; ev.target.value=''; if(!f) return;
+ let rows;
+ try{
+  if(/\.csv$/i.test(f.name)) rows=csvRows(await f.text());
+  else{
+   await carregarXLSX();
+   const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});
+   rows=XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]],{header:1,raw:true,defval:''});
+  }
+ }catch(e){alert('Não consegui ler esta planilha. Use .xlsx, .xls ou .csv.');return}
+ if(!confirm('Atualizar os projetos com os valores desta planilha e incluir os itens novos? Datas e checks dos projetos existentes serão substituídos pelos da planilha.')) return;
+ aplicarImport(rows);
+}
+function aplicarImport(rows){
+ const h=rows.findIndex(r=>r.some(c=>nrm(c)==='PART NUMBER CLIENTE'));
+ if(h<0){alert('Não encontrei a linha de cabeçalho com "PART NUMBER CLIENTE" nesta planilha.');return}
+ const H=rows[h].map(nrm);
+ const cols=IMP.map(n=>H.findIndex(x=>x.startsWith(n)));
+ const pnC=H.indexOf('PART NUMBER CLIENTE'), clC=H.indexOf('CLIENTE');
+ const imC=H.findIndex(x=>x.startsWith('IMAGEM'));
+ const codC=H.findIndex(x=>x.startsWith('COD.'));
+ const dsC=H.findIndex(x=>x.startsWith('DESCRICAO'));
+ const ldC=H.findIndex(x=>x.startsWith('LIDER'));
+ const prjC=H.findIndex(x=>x==='PROJETO');
+ let atual=0, novos=0;
+ rows.slice(h+1).forEach(r=>{
+  const pn=nrm(r[pnC]); if(!pn) return;
+  const cl=nrm(r[clC]);
+  let p=P.find(x=>nrm(x.pn)===pn), ehNovo=false;
+  if(!p){
+   p={id:uid(),cliente:String(r[clC]||'').trim()||'-',cod:String(r[codC]||'').trim()||'-',pn:String(r[pnC]).trim(),desc:String(r[dsC]||'').trim()||'-',lider:String(r[ldC]||'').trim()||'-',m:Array.from({length:13},()=>({d:'',v:null}))};
+   P.push(p); novos++; ehNovo=true;
+  }
+  let mud=false;
+  if(prjC>=0){const pj=String(r[prjC]??'').trim(); if(pj&&pj!==p.projeto){p.projeto=pj;mud=true}}
+  if(imC>=0){const im=String(r[imC]??'').trim(); if(/^(https?:|data:image)/i.test(im)&&im!==p.img){p.img=im;mud=true}}
+  cols.forEach((c,i)=>{
+   if(c<0) return;
+   const m=p.m[i], d=dataImp(r[c]);
+   if(d && d!==m.d){m.d=d;mud=true}
+   if(COM_CHECK.includes(i)){
+    const cv=nrm(r[c+1]);
+    const v=cv==='OK'?true:cv==='NOK'?false:undefined;
+    if(v!==undefined && m.v!==v){m.v=v;mud=true}
+   }
+  });
+  if(mud&&!ehNovo) atual++;
+ });
+ save(); fillSel(); render();
+ alert(atual+' item(s) atualizado(s) e '+novos+' novo(s) incluído(s) pela planilha.');
+}
+function imgArq(ev,pi){
+ const f=ev.target.files[0]; if(!f) return;
+ const r=new FileReader();
+ r.onload=()=>{const im=new Image();im.onload=()=>{const k=Math.min(1,400/Math.max(im.width,im.height));const c=document.createElement('canvas');c.width=Math.round(im.width*k);c.height=Math.round(im.height*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);P[pi].img=c.toDataURL('image/jpeg',.85);save();render();};im.src=r.result};
+ r.readAsDataURL(f);
+}
+function fmt(iso){return iso.split('-').reverse().join('/')}
+function exportar(){
+ const L=[['Cliente','Código','Part number','Descrição','Líder','Fase','Marco','Data realizada','Check','Situação']];
+ P.forEach(p=>{
+  const f=info(p);
+  p.m.forEach((m,i)=>{
+   const fase=FASES.find(([n,ix])=>ix.includes(i))[0];
+   L.push([p.cliente,p.cod,p.pn,p.desc,p.lider,fase,MARCOS[i],m.d?fmt(m.d):'',m.v===true?'OK':m.v===false?'NOK':'',LABEL[f.sts[i]]]);
+  });
+ });
+ const csv='\uFEFF'+L.map(r=>r.map(c=>'"'+String(c??'').replace(/"/g,'""')+'"').join(';')).join('\r\n');
+ const a=document.createElement('a');
+ a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv;charset=utf-8'}));
+ a.download='acompanhamento_ppap.csv';
+ a.click();
+}
+P=load();
+carregarServidor();
+injectStyles();
+fillSel();
+render();
+</script>
+</body>
+</html>
